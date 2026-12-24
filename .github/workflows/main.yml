@@ -40,4 +40,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=0.$(grep -oP 'def appVersion = \K[0-9]+' src/app/build.gradle)
-          gh release create "v$V" LiquidPlayer.apk --title "Versi $V" --notes "Build otomatis" --latest || gh release upload "v$V" LiquidPlayer.apk --clobber
+          N=src/app/src/main/assets/changelog.txt
+          gh release create "v$V" LiquidPlayer.apk --title "Versi $V" --notes-file "$N" --latest || { gh release upload "v$V" LiquidPlayer.apk --clobber && gh release edit "v$V" --notes-file "$N"; }
