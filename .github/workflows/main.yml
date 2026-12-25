@@ -8,6 +8,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bit: [64, 32]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -24,7 +28,8 @@ jobs:
           gradle-version: '8.7'
       - name: Ekstrak source
         run: |
-          ZIP=$(for f in *.zip; do [ -f "$f" ] && echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -rn | head -n 1 | cut -d' ' -f2-)
+          # Zip bernama *32bit* khusus edisi 32-bit, zip lainnya untuk 64-bit
+          ZIP=$(for f in *.zip; do [ -f "$f" ] || continue; case "$f" in *32bit*) B=32;; *) B=64;; esac; [ $B = ${{ matrix.bit }} ] && echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -rn | head -n 1 | cut -d' ' -f2-)
           test -n "$ZIP" || { echo "::error::File zip belum diunggah"; exit 1; }
           unzip -o "$ZIP" -d tmp
           DIR=$(dirname "$(find tmp -name 'settings.gradle' | head -n 1)")
@@ -41,4 +46,10 @@ jobs:
         run: |
           V=0.$(grep -oP 'def appVersion = \K[0-9]+' src/app/build.gradle)
           N=src/app/src/main/assets/changelog.txt
-          gh release create "v$V" LiquidPlayer.apk --title "Versi $V" --notes-file "$N" --latest || { gh release upload "v$V" LiquidPlayer.apk --clobber && gh release edit "v$V" --notes-file "$N"; }
+          if [ ${{ matrix.bit }} = 32 ]; then
+            TAG="v32-$V"; APK=LiquidPlayer-32bit.apk; TITLE="Versi $V (32-bit)"; LATEST=--latest=false
+            mv LiquidPlayer.apk "$APK"
+          else
+            TAG="v$V"; APK=LiquidPlayer.apk; TITLE="Versi $V"; LATEST=--latest
+          fi
+          gh release create "$TAG" "$APK" --title "$TITLE" --notes-file "$N" $LATEST || { gh release upload "$TAG" "$APK" --clobber && gh release edit "$TAG" --notes-file "$N"; }
