@@ -45,11 +45,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=0.$(grep -oP 'def appVersion = \K[0-9]+' src/app/build.gradle)
-          N=src/app/src/main/assets/changelog.txt
+          # Disembunyikan dari halaman GitHub, tetapi tetap terbaca oleh aplikasi
+          N=notes.md
+          { echo '<!--'; cat src/app/src/main/assets/changelog.txt; echo '-->'; } > "$N"
           if [ ${{ matrix.bit }} = 32 ]; then
             TAG="v32-$V"; APK=LiquidPlayer-32bit.apk; TITLE="Versi $V (32-bit)"; LATEST=--latest=false
             mv LiquidPlayer.apk "$APK"
           else
             TAG="v$V"; APK=LiquidPlayer.apk; TITLE="Versi $V"; LATEST=--latest
           fi
-          gh release create "$TAG" "$APK" --title "$TITLE" --notes-file "$N" $LATEST || { gh release upload "$TAG" "$APK" --clobber && gh release edit "$TAG" --notes-file "$N"; }
+          cp src/app/src/main/assets/changelog.txt catatan.txt
+          gh release create "$TAG" "$APK" catatan.txt --title "$TITLE" --notes-file "$N" $LATEST || { gh release upload "$TAG" "$APK" catatan.txt --clobber && gh release edit "$TAG" --notes-file "$N"; }
